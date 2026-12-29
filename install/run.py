@@ -18,7 +18,8 @@ from mistral_common.protocol.instruct.request import ChatCompletionRequest
 from mistral_common.tokens.tokenizers.mistral import MistralTokenizer
 from serving import serve
 
-MODEL = "sparkchonk-nano"
+MODEL = os.getenv("SPARKCHONK_API_MODEL", "sparkchonk-nano")
+ALLOWED_MODELS = {MODEL, "sparkchonk-nano", "nemochonk-nano", "default"}
 
 
 def answer(tokenizer, ids):
@@ -187,7 +188,7 @@ class Runner:
                 or type(request.get("add_special_tokens", False)) is not bool
                 or not isinstance(request["prompt"], str)
                 or not isinstance(request.get("model", MODEL), str)
-                or request.get("model", MODEL) not in (MODEL, "nemochonk-nano")
+                or request.get("model", MODEL) not in ALLOWED_MODELS
             ):
                 raise ValueError("Expected a text prompt")
             tokenizer = self.tok.instruct_tokenizer.tokenizer
@@ -231,10 +232,7 @@ class Runner:
                     file=sys.stderr,
                     flush=True,
                 )
-        if not isinstance(request.get("model", MODEL), str) or request.get("model", MODEL) not in (
-            MODEL,
-            "nemochonk-nano",
-        ):
+        if not isinstance(request.get("model", MODEL), str) or request.get("model", MODEL) not in ALLOWED_MODELS:
             raise ValueError("Unknown model")
         stream = request.get("stream", False)
         opts = request.get("stream_options", {})

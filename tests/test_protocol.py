@@ -143,6 +143,29 @@ class Protocol(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.r.prepare({"model": value, "prompt": "Hi"}, tokenize=True)
 
+    def test_model_aliases(self):
+        for model in ("sparkchonk-nano", "nemochonk-nano", "default"):
+            with self.subTest(model=model):
+                self.r.prepare(
+                    {
+                        "model": model,
+                        "messages": [{"role": "user", "content": "Hi"}],
+                    }
+                )
+                self.r.prepare({"model": model, "prompt": "Hi"}, tokenize=True)
+
+    def test_model_alias_from_environment(self):
+        import importlib
+        import run
+
+        try:
+            with patch.dict(os.environ, {"SPARKCHONK_API_MODEL": "custom-model"}):
+                module = importlib.reload(run)
+                self.assertEqual(module.MODEL, "custom-model")
+                self.assertIn("custom-model", module.ALLOWED_MODELS)
+        finally:
+            importlib.reload(run)
+
     def test_completions(self):
         r = self.r
         req = {
