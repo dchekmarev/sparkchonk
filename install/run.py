@@ -299,6 +299,14 @@ class Runner:
         ):
             raise ValueError("Invalid chat template settings")
         effort = request.get("reasoning_effort", self.args.effort)
+        # The Nano template only defines low/high/max. Aliases map onto it;
+        # none/off disable thinking via the closed think block below.
+        if effort in ("none", "off"):
+            disable_thinking = True
+            effort = self.args.effort
+        else:
+            disable_thinking = False
+            effort = {"medium": "high", "xhigh": "max"}.get(effort, effort)
         if effort not in ("low", "high", "max"):
             raise ValueError("Invalid reasoning_effort")
         normalized = []
@@ -359,7 +367,7 @@ class Runner:
             raise ValueError("Could not encode the conversation") from e
         # The Nano template has no effort named "none". An explicitly closed
         # empty think block starts generation in the assistant answer channel.
-        if not kwargs.get("enable_thinking", True):
+        if disable_thinking or not kwargs.get("enable_thinking", True):
             ids = [*ids, 34, 35]
         if not tokenize and (
             type(n) is not int or n < 1 or len(ids) + n > self.args.context

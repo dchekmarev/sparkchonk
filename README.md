@@ -187,7 +187,8 @@ LRU (`NANO_VISION_CACHE_MB`, default 1024 MiB).
 Remote URLs, local file URLs, animation, video and audio are unsupported. The CLI accepts repeated `--image` paths.
 
 Greedy decoding is the default. Set `reasoning_effort` to `low`, `high`
-or `max`. The token budget includes reasoning. Streaming separates
+or `max` (`medium` maps to `high`, `xhigh` to `max`; `none`/`off` disable
+thinking). The token budget includes reasoning. Streaming separates
 `reasoning` and `content` deltas. Increase `max_tokens` if the answer
 gets cut off during reasoning.
 

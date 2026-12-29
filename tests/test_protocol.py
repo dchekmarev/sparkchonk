@@ -43,6 +43,50 @@ class Protocol(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.r.prepare({"seed": value, "messages": []})
 
+    def test_reasoning_effort_aliases(self):
+        seen = []
+
+        def encode(messages, effort):
+            seen.append(effort)
+            return [1, 7]
+
+        self.r.encode = encode
+        for alias, expected in (
+            ("low", "low"),
+            ("high", "high"),
+            ("max", "max"),
+            ("medium", "high"),
+            ("xhigh", "max"),
+        ):
+            with self.subTest(alias=alias):
+                body = self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "reasoning_effort": alias,
+                    }
+                )
+                self.assertEqual(seen[-1], expected)
+                self.assertEqual(body["ids"], [1, 7])
+        for alias in ("none", "off"):
+            with self.subTest(alias=alias):
+                body = self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "reasoning_effort": alias,
+                    }
+                )
+                # Thinking disabled: closed empty think block appended.
+                self.assertEqual(body["ids"], [1, 7, 34, 35])
+                self.assertEqual(seen[-1], "low")
+        for bad in ("minimal", "unknown", "", 1, None):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "reasoning_effort": bad,
+                    }
+                )
+
     def test_max_completion_tokens_alias(self):
         body = self.r.prepare(
             {

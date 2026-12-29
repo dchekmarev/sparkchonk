@@ -35,9 +35,11 @@ are validated first. `tool_choice: "required"` is rejected because constrained
 tool decoding is not supported.
 
 An integer `seed` is accepted for greedy decoding. Sampling with a seed
-is unsupported. An explicit `chat_template_kwargs.enable_thinking=false`
-closes an empty thinking block in the input because the checkpoint only
-defines low, high and max reasoning effort.
+is unsupported. `reasoning_effort` accepts `low`, `high` and `max`; `medium`
+maps to `high` and `xhigh` to `max`. `none` and `off` disable thinking, as
+does an explicit `chat_template_kwargs.enable_thinking=false`, by closing an
+empty thinking block in the input because the checkpoint only defines low,
+high and max reasoning effort.
 
 `max_completion_tokens` is accepted as an alias for `max_tokens` and
 takes precedence when both are present;
