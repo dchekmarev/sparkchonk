@@ -198,9 +198,7 @@ def pieces(tokenizer, eos, events, limit, raw=False, tools=None):
             if tools is not None and (
                 tool_ids or (field_name == "content" and token == 9)
             ):
-                # Never emit executable fragments of incomplete calls. Stream each
-                # validated call as soon as the next tool delimiter or EOS arrives,
-                # and never leak truncated Tekken tool markup into visible content.
+                # Never emit executable fragments of incomplete calls.
                 if not tool_ids:
                     tail = decoder.decode(b"", final=True)
                     if tail:
@@ -229,6 +227,17 @@ def pieces(tokenizer, eos, events, limit, raw=False, tools=None):
                     if not final:
                         continue
                 if token != eos:
+                    if not tool_calls.STRICT_TOOL_CALLS:
+                        text, calls = tool_calls.parse(
+                            tools, tool_ids, truncated=True
+                        )
+                        if calls:
+                            yield {
+                                "tool_calls": [
+                                    {"index": tool_index + i, **c}
+                                    for i, c in enumerate(calls)
+                                ]
+                            }, seen, None
                     yield {}, seen, "length"
                     return
                 text, calls = tool_calls.parse(tools, tool_ids)

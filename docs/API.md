@@ -25,9 +25,13 @@ the returned assistant message and one tool result per
 `tool_call_id` for the next turn. The server only returns proposed calls.
 With SSE the server streams each validated tool call as soon as the next
 `[TOOL_CALLS]` delimiter or EOS arrives, ending with `finish_reason="tool_calls"`
-on completion. If `max_tokens` is reached mid-call, prior delimited valid calls
+on completion. By default, if `max_tokens` is reached mid-call, prior delimited valid calls
 are preserved and the incomplete trailing call is dropped cleanly without
 leaking raw Tekken tool markup into `content` (matching non-streaming behavior).
+`SPARKCHONK_STRICT_TOOL_CALLS=true` (or `1`, default) preserves JSON validation.
+With any other value, structurally recognizable calls are returned with raw
+`function.arguments`, even when JSON is malformed, so clients can repair or retry
+them. Truncated calls keep `finish_reason="length"`.
 Validate and authorize each action in the client before execution.
 
 `tool_choice: "none"` removes tools from the template. Supplied tool definitions

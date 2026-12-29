@@ -250,6 +250,38 @@ class Protocol(unittest.TestCase):
         self.assertEqual(len(calls[1]["id"]), 9)
         self.assertEqual(tool_calls.parse(t, [*call[:-1], 2])[1], [])
 
+    def test_invalid_tool_call_mode(self):
+        t = Tokens()
+        call = [9, *t.encode("edit_a", False, False), 32, *t.encode('{"x":', False, False)]
+        for value in ("true", "1"):
+            with self.subTest(value=value), patch.object(
+                tool_calls, "STRICT_TOOL_CALLS", value in ("true", "1")
+            ):
+                self.assertEqual(tool_calls.parse(t, [*call, 2]), ('edit_a{"x":', []))
+        for value in ("false", "0"):
+            with self.subTest(value=value), patch.object(
+                tool_calls, "STRICT_TOOL_CALLS", value in ("true", "1")
+            ):
+                text, calls = tool_calls.parse(t, [*call, 2])
+                self.assertEqual(text, "")
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(
+                    calls[0]["function"],
+                    {"name": "edit_a", "arguments": '{"x":'},
+                )
+                text, calls = tool_calls.parse(t, call, truncated=True)
+                self.assertEqual(text, "")
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(
+                    calls[0]["function"],
+                    {"name": "edit_a", "arguments": '{"x":'},
+                )
+                text, calls = tool_calls.parse(
+                    t, [*call, 9], truncated=True
+                )
+                self.assertEqual(text, "")
+                self.assertEqual(len(calls), 1)
+
     def test_truncated_calls_keep_completed_and_never_leak_markup(self):
         t = Tokens()
         prefix = t.encode("Applying edits.", False, False)

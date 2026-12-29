@@ -4,8 +4,10 @@ import json
 import queue
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from run import Runner
+import tool_calls
 from serving import Dispatch, Handler, Job, pieces
 
 
@@ -182,6 +184,47 @@ class TestServing(unittest.TestCase):
         h.server = SimpleNamespace(runner=r, image_slots=sem)
         h.handle_request()
         self.assertEqual(sent, [(200, {"count": 2, "tokens": [7, 8]})])
+
+    def test_streaming_invalid_tool_call_mode(self):
+        class ToolTok:
+            def id_to_byte_piece(self, i):
+                return chr(i - 100).encode("utf-8") if i >= 100 else b""
+
+            def decode(self, ids):
+                return "".join(chr(i - 100) for i in ids if i >= 100)
+
+        tok = ToolTok()
+        enc = lambda s: [100 + ord(c) for c in s]
+        call = [9, *enc("fn1"), 32, *enc('{"a":')]
+        for value, expected_calls in (("true", 0), ("false", 1)):
+            with self.subTest(value=value), patch.object(
+                tool_calls, "STRICT_TOOL_CALLS", value in ("true", "1")
+            ):
+                q = queue.SimpleQueue()
+                q.put([*call, 2])
+                out = list(pieces(tok, 2, q, 100, raw=False, tools=tok))
+                calls = [tc for d, _, _ in out for tc in d.get("tool_calls", [])]
+                self.assertEqual(len(calls), expected_calls)
+                if calls:
+                    self.assertEqual(
+                        calls[0]["function"],
+                        {"name": "fn1", "arguments": '{"a":'},
+                    )
+                    self.assertEqual(out[-1][2], "tool_calls")
+                else:
+                    self.assertEqual(out[-1][2], "stop")
+
+        with patch.object(tool_calls, "STRICT_TOOL_CALLS", False):
+            q = queue.SimpleQueue()
+            q.put(call)
+            out = list(pieces(tok, 2, q, len(call), raw=False, tools=tok))
+            calls = [tc for d, _, _ in out for tc in d.get("tool_calls", [])]
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(
+                calls[0]["function"],
+                {"name": "fn1", "arguments": '{"a":'},
+            )
+            self.assertEqual(out[-1][2], "length")
 
     def test_streaming_multi_tool_calls_and_truncation(self):
         class ToolTok:
